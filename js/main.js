@@ -13,22 +13,22 @@
   const heroCell = () => (innerWidth < 600 ? 22 : innerWidth < 1400 ? 28 : 32);
   const baseCell = () => Math.max(12, Math.round(innerWidth / 110));
 
-  // Thesis: a noisy price climbs from left to right. Every run is a new random market.
-  const STEPS = 60, DRAW = 5.5, HOLD = 3.5, CLEAR = 0.8;
+  // Thesis: a price surfaces from the noise, climbs from left to right, and sinks back. Every run is a new random market.
+  const STEPS = 60, WAIT = 0.6, DRAW = 5.5, HOLD = 3.5, RUN = WAIT + DRAW + HOLD + 1.4;
   const newMarket = () => {
     const swing = 0.018 + Math.random() * 0.02, walk = [0];
     for (let i = 1; i <= STEPS; i++) walk.push(walk[i - 1] + (Math.random() + Math.random() + Math.random() - 1.5) * 2 * swing);
     // Pin both ends, so the path wanders freely but always finishes high.
     return walk.map((w, i) => clamp(0.13 + 0.71 * (i / STEPS) + w - (walk[STEPS] * i) / STEPS, 0.06, 0.93));
   };
-  const market = { price: newMarket(), t: calm ? DRAW : 0 };
+  const market = { price: newMarket(), t: calm ? WAIT + DRAW : 0 };
   const thesis = (f, x, y) => {
-    const n = f.cols - 1, col = x + f.halfX, height = f.rows - 1 - (y + f.halfY);
-    const head = Math.min(1, market.t / DRAW) * n;
-    if (col > head) return -1;
-    if (market.t > DRAW + HOLD && noise(x / 3 + 60, y / 3 + 60, 7) * 1.6 + 0.5 < (market.t - DRAW - HOLD) / CLEAR) return -1; // dissolves
-    const at = c => Math.round(market.price[Math.round((clamp(c, 0, n) / n) * STEPS)] * (f.rows - 1));
-    return height <= at(col) ? 1 : -1; // solid and still below the price, empty above it
+    const n = f.cols - 1, col = x + f.halfX, height = f.rows - 1 - (y + f.halfY), t = market.t;
+    const head = clamp((t - WAIT) / DRAW) * n;
+    const price = Math.round(market.price[Math.round((clamp(col, 0, n) / n) * STEPS)] * (f.rows - 1));
+    const chart = col <= head && height <= price ? 1 : -1; // solid and still below the price, empty above it
+    const clear = smooth(clamp(Math.min(t / 1.8, (RUN - t) / 1.4))); // the same rise and fall as the eye
+    return noise(x / 2.2 + 60, y / 2.2 + 60, f.time) * (1 - clear * 0.8) + chart * clear * 0.32;
   };
 
   // Paper: an eye rises out of the noise, blinks a few times, and sinks back.
@@ -91,12 +91,12 @@
 ..................#.#`,
     trophy: `
 ....#############....
-.#########..########.
-##..#####...#####..##
-##..######..#####..##
-##..######..#####..##
-.##.######..#####.##.
-.###.####....###.###.
+.#########.#########.
+##..#####..######..##
+##..######.######..##
+##..######.######..##
+.##.######.######.##.
+.###.####...####.###.
 ..###.#########.###..
 ......#########......
 .......#######.......
@@ -277,7 +277,7 @@
     lenis?.raf(now);
     if (intro < 1) { intro = Math.min(1, intro + dt / 1.8); heroSize(); }
     onScroll();
-    if (!paused && fields.thesis.seen && (market.t += dt) > DRAW + HOLD + CLEAR + 0.3) Object.assign(market, { price: newMarket(), t: 0 });
+    if (!paused && fields.thesis.seen && (market.t += dt) > RUN) Object.assign(market, { price: newMarket(), t: 0 });
     for (const f of all) if (f.seen) f.draw(dt, paused);
   };
 
