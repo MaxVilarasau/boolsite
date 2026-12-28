@@ -60,10 +60,8 @@ h1 { flex: 1 0 100%; font-size: min(16.2vw, 20.5vh, 19rem); letter-spacing: -.05
 /* Contact */
 .contact { height: 260vh; height: 260svh; }
 .card { position: absolute; left: var(--pad); bottom: var(--pad); max-width: calc(100% - 2 * var(--pad)); padding: clamp(20px, 3vw, 48px); background: var(--bg); }
-.mail { display: block; margin: .8em 0 .7em; font-size: clamp(1.15rem, 2.6vw, 2.5rem); font-weight: 600; letter-spacing: -.03em; line-height: 1.2; }
-.card ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 32px; font-size: 17px; }
+.card ul { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 40px; margin: 1em 0 .6em; font-size: clamp(1.25rem, 2.6vw, 2.5rem); font-weight: 600; letter-spacing: -.03em; line-height: 1.2; }
 .card li a { display: inline-block; padding: 8px 0; }
-.card li:last-child { padding: 8px 0; }
 time { font-variant-numeric: tabular-nums; }
 
 /* Research */
@@ -85,7 +83,8 @@ figcaption { padding-top: 10px; font-size: 14px; }
 /* Resume */
 .track { display: flex; width: max-content; height: 100%; will-change: transform; }
 .panel { width: min(88vw, 1180px); height: 100%; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 4vw; align-items: center; padding: calc(var(--pad) * 2 + var(--bar)) var(--pad) var(--pad); border-left: 1px solid color-mix(in srgb, var(--fg) 35%, transparent); }
-.panel--intro { width: min(70vw, 1000px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 36px; border: 0; }
+.panel--intro { width: min(70vw, 1000px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 22px; border: 0; }
+.panel--intro h2 { margin-bottom: 14px; }
 .panel canvas { height: min(74vh, 720px); }
 .panel h3 { margin-bottom: clamp(18px, 4vh, 40px); font-size: clamp(2.2rem, 4.6vw, 4.6rem); }
 .panel dl { display: grid; gap: clamp(12px, 2.4vh, 24px); }
