@@ -128,45 +128,47 @@
     };
   };
 
-  // Projects: two rows of crooked teeth that line up as you scroll. The noise clears with them.
-  const UPPER = [[8, 10], [6, 9], [7, 10], [7, 8], [7, 8], [8, 8]], LOWER = [[5, 8], [6, 8], [7, 9], [7, 8], [7, 7], [8, 7]]; // width, height, from the middle out
-  const smile = { p: calm ? 1 : 0, teeth: [], cols: 0 };
-  const growTeeth = cols => {
-    const random = i => { const v = Math.sin(i * 91.7 + 4.1) * 43758.5; return (v - Math.floor(v)) * 2 - 1; };
-    smile.cols = cols; smile.teeth = [];
-    [UPPER, LOWER].forEach((row, lower) => {
-      let edge = 1;
-      row.forEach(([w, h], i) => {
-        if (edge + w > cols / 2 - 1) return void (edge = Infinity);
-        for (const side of [-1, 1]) {
-          const x = side * (edge + (w - 1) / 2), k = lower * 40 + i * 2 + (side > 0), lift = ((x / 46) ** 2) * 4; // corners rise into a smile
-          smile.teeth.push({ x, y: (lower ? 0.5 + h / 2 : -0.5 - h / 2) - lift + 1, w, h, lower, canine: i === 2, dx: random(k) * 2, dy: random(k + 9) * 3.4, turn: random(k + 23) * 0.5, order: i / 6 });
-        }
-        edge += w + 1;
-      });
+  // Projects: loose blocks drift in as you scroll and lock into one structure on a shared foundation.
+  const build = { p: calm ? 1 : 0, blocks: [], cols: 0, rows: 0 };
+  const chance = i => { const v = Math.sin(i * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+  const planBlocks = (cols, rows) => {
+    const W = Math.min(cols - 5, 88), H = Math.min(rows - 8, 30), blocks = [];
+    let n = 0;
+    // Cut one rectangle into smaller ones, always leaving a cell between them.
+    const cut = (x, y, w, h) => {
+      const wide = w > h * 1.25, long = wide ? w : h, r = chance(++n);
+      if (long < 13 || (w < 17 && h < 13 && r < 0.45)) return blocks.push({ x, y, w, h });
+      const at = Math.round(long * (0.32 + 0.36 * chance(n + 50)));
+      if (wide) { cut(x, y, at, h); cut(x + at + 1, y, w - at - 1, h); } else { cut(x, y, w, at); cut(x, y + at + 1, w, h - at - 1); }
+    };
+    cut(-Math.floor(W / 2), -Math.floor(H / 2) - 1, W, H);
+    blocks.forEach((b, i) => {
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      Object.assign(b, { id: i, dx: cx * 0.3 + (chance(i + 200) - 0.5) * 14, dy: Math.sign(cy || 1) * (3 + chance(i + 300) * rows * 0.26), order: chance(i + 400) });
     });
+    Object.assign(build, { blocks, cols, rows, W, floor: H - Math.floor(H / 2) });
   };
-  const teeth = (f, x, y) => {
-    if (smile.cols !== f.cols) growTeeth(f.cols);
-    const p = smile.p;
-    for (const t of smile.teeth) {
-      const q = 1 - smooth(clamp(p * 1.5 - t.order * 0.6)); // from the middle outwards
-      const ax = x - t.x - t.dx * q, ay = y - t.y - t.dy * q;
-      if (Math.abs(ax) > 8 || Math.abs(ay) > 9) continue;
-      const c = Math.cos(t.turn * q), s = Math.sin(t.turn * q), u = ax * c + ay * s;
-      let v = (ay * c - ax * s) * (t.lower ? -1 : 1); // v points to the biting edge
-      if (t.canine && v > 0) v += Math.abs(u) * 0.55;
-      const half = (t.w / 2) * (v < 0 ? 1 + (v / t.h) * 0.45 : 1); // narrower at the gum
-      if (Math.abs(u / half) ** 4 + Math.abs(v / (t.h / 2)) ** 4 < 1) {
-        const shine = p > 0.97 && Math.abs(x + y * 0.6 - (((f.time * 40) % 200) - 60)) < 0.9;
-        return shine ? 1 : -1;
-      }
+  const blocks = (f, x, y) => {
+    if (build.cols !== f.cols || build.rows !== f.rows) planBlocks(f.cols, f.rows);
+    const p = build.p;
+    if (y >= build.floor && y < build.floor + 2) {
+      const from = -Math.floor(build.W / 2), drawn = smooth(clamp((p - 0.72) / 0.24)) * build.W;
+      if (x >= from && x < from + drawn) return -1; // the foundation draws itself from left to right
     }
-    return 0.16 + p * 0.5 - noise(x / 3 + 11, y / 3 + 11, f.time);
+    for (const b of build.blocks) {
+      const away = 1 - smooth(clamp(p * 1.75 - b.order * 0.55));
+      const u = x - b.x - Math.round(b.dx * away), v = y - b.y - Math.round(b.dy * away);
+      if (u < 0 || v < 0 || u >= b.w || v >= b.h) continue;
+      const edge = Math.min(u, v, b.w - 1 - u, b.h - 1 - v);
+      const look = Math.floor(chance(b.id + 500 + Math.floor(f.time / 4 + chance(b.id + 600)) * 31) * 5); // each block changes its pattern now and then
+      const on = look < 2 ? true : look === 2 ? edge < 1 || edge > 1 : look === 3 ? edge < 1 || (u + v) % 3 === 0 : edge % 2 === 0;
+      return on ? -1 : 1;
+    }
+    return 1;
   };
 
   const setup = {
-    smile: { sample: teeth, time: 20 },
+    projects: { sample: blocks, time: 20 },
     hero: { cell: calm ? heroCell() : 150, blob: 5.5 },
     contact: { cell: baseCell(), blob: 4.4, speed: 0.35, time: 40 },
     thesis: { sample: thesis, time: 10 },
@@ -186,7 +188,7 @@
 
   const setCell = (f, cell) => { f.cell = cell; f.layout(); };
   const sizeFields = () => {
-    setCell(fields.smile, Math.max(7, Math.min(fields.smile.canvas.clientHeight / 26, innerWidth / 51)));
+    setCell(fields.projects, Math.max(7, Math.min(fields.projects.canvas.clientHeight / 26, innerWidth / 44)));
     for (const n of ["thesis", "viewing"]) setCell(fields[n], fields[n].canvas.clientWidth / 30);
     for (const n of ["fine", "mid", "wide"]) setCell(fields[n], flat.matches ? 11 : fields[n].canvas.clientWidth / 26);
   };
@@ -274,7 +276,7 @@
     if (!calm) {
       const r = projects.getBoundingClientRect();
       const seen = r.height > innerHeight * 1.5 ? through(projects) * 1.12 : (innerHeight * 0.8 - r.top) / (innerHeight * 0.7);
-      smile.p = clamp(seen);
+      build.p = clamp(seen);
     }
 
     const c = through(contact);
