@@ -128,7 +128,45 @@
     };
   };
 
+  // Projects: two rows of crooked teeth that line up as you scroll. The noise clears with them.
+  const UPPER = [[8, 10], [6, 9], [7, 10], [7, 8], [7, 8], [8, 8]], LOWER = [[5, 8], [6, 8], [7, 9], [7, 8], [7, 7], [8, 7]]; // width, height, from the middle out
+  const smile = { p: calm ? 1 : 0, teeth: [], cols: 0 };
+  const growTeeth = cols => {
+    const random = i => { const v = Math.sin(i * 91.7 + 4.1) * 43758.5; return (v - Math.floor(v)) * 2 - 1; };
+    smile.cols = cols; smile.teeth = [];
+    [UPPER, LOWER].forEach((row, lower) => {
+      let edge = 1;
+      row.forEach(([w, h], i) => {
+        if (edge + w > cols / 2 - 1) return void (edge = Infinity);
+        for (const side of [-1, 1]) {
+          const x = side * (edge + (w - 1) / 2), k = lower * 40 + i * 2 + (side > 0), lift = ((x / 46) ** 2) * 4; // corners rise into a smile
+          smile.teeth.push({ x, y: (lower ? 0.5 + h / 2 : -0.5 - h / 2) - lift + 1, w, h, lower, canine: i === 2, dx: random(k) * 2, dy: random(k + 9) * 3.4, turn: random(k + 23) * 0.5, order: i / 6 });
+        }
+        edge += w + 1;
+      });
+    });
+  };
+  const teeth = (f, x, y) => {
+    if (smile.cols !== f.cols) growTeeth(f.cols);
+    const p = smile.p;
+    for (const t of smile.teeth) {
+      const q = 1 - smooth(clamp(p * 1.5 - t.order * 0.6)); // from the middle outwards
+      const ax = x - t.x - t.dx * q, ay = y - t.y - t.dy * q;
+      if (Math.abs(ax) > 8 || Math.abs(ay) > 9) continue;
+      const c = Math.cos(t.turn * q), s = Math.sin(t.turn * q), u = ax * c + ay * s;
+      let v = (ay * c - ax * s) * (t.lower ? -1 : 1); // v points to the biting edge
+      if (t.canine && v > 0) v += Math.abs(u) * 0.55;
+      const half = (t.w / 2) * (v < 0 ? 1 + (v / t.h) * 0.45 : 1); // narrower at the gum
+      if (Math.abs(u / half) ** 4 + Math.abs(v / (t.h / 2)) ** 4 < 1) {
+        const shine = p > 0.97 && Math.abs(x + y * 0.6 - (((f.time * 40) % 200) - 60)) < 0.9;
+        return shine ? 1 : -1;
+      }
+    }
+    return 0.16 + p * 0.5 - noise(x / 3 + 11, y / 3 + 11, f.time);
+  };
+
   const setup = {
+    smile: { sample: teeth, time: 20 },
     hero: { cell: calm ? heroCell() : 150, blob: 5.5 },
     contact: { cell: baseCell(), blob: 4.4, speed: 0.35, time: 40 },
     thesis: { sample: thesis, time: 10 },
@@ -148,6 +186,7 @@
 
   const setCell = (f, cell) => { f.cell = cell; f.layout(); };
   const sizeFields = () => {
+    setCell(fields.smile, Math.max(7, Math.min(fields.smile.canvas.clientHeight / 26, innerWidth / 51)));
     for (const n of ["thesis", "viewing"]) setCell(fields[n], fields[n].canvas.clientWidth / 30);
     for (const n of ["fine", "mid", "wide"]) setCell(fields[n], flat.matches ? 11 : fields[n].canvas.clientWidth / 26);
   };
@@ -203,7 +242,7 @@
   }));
 
   const toned = $$("[data-tone]"), lines = $$(".line"), papers = $$(".paper");
-  const hero = $(".hero"), contact = $(".contact"), research = $(".research"), resume = $(".resume"), track = $(".track");
+  const hero = $(".hero"), contact = $(".contact"), projects = $(".projects"), research = $(".research"), resume = $(".resume"), track = $(".track");
   let intro = calm ? 1 : 0, heroP = 0, lastY = -1, shownPaper = 0;
 
   // How far a pinned section has been scrolled, 0 to 1.
@@ -231,6 +270,12 @@
     heroP = through(hero);
     heroSize();
     if (!calm) [-14, 8, -22].forEach((d, i) => (lines[i].style.transform = `translateX(${d * heroP}%)`));
+
+    if (!calm) {
+      const r = projects.getBoundingClientRect();
+      const seen = r.height > innerHeight * 1.5 ? through(projects) * 1.12 : (innerHeight * 0.8 - r.top) / (innerHeight * 0.7);
+      smile.p = clamp(seen);
+    }
 
     const c = through(contact);
     setCell(fields.contact, baseCell() + c * c * (innerWidth < 700 ? 34 : 54));
