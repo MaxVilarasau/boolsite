@@ -13,19 +13,49 @@
   const heroCell = () => (innerWidth < 600 ? 22 : innerWidth < 1400 ? 28 : 32);
   const baseCell = () => Math.max(12, Math.round(innerWidth / 110));
 
-  // Thesis: the field keeps switching to a new random "domain", sweeping across diagonally.
-  const domain = { from: { blob: 3, at: 0 }, to: { blob: 3, at: 0 }, mix: 1, wait: 1 };
-  const thesis = (f, x, y) => {
-    const order = ((x + f.halfX) / f.cols + (y + f.halfY) / f.rows) / 2;
-    const d = order < domain.mix ? domain.to : domain.from;
-    return noise(x / d.blob + d.at, y / d.blob + d.at, f.time);
+  // Thesis: a noisy price climbs from left to right. Every run is a new random market.
+  const STEPS = 60, DRAW = 5.5, HOLD = 3.5, CLEAR = 0.8;
+  const newMarket = () => {
+    const swing = 0.018 + Math.random() * 0.02, walk = [0];
+    for (let i = 1; i <= STEPS; i++) walk.push(walk[i - 1] + (Math.random() + Math.random() + Math.random() - 1.5) * 2 * swing);
+    // Pin both ends, so the path wanders freely but always finishes high.
+    return walk.map((w, i) => clamp(0.13 + 0.71 * (i / STEPS) + w - (walk[STEPS] * i) / STEPS, 0.06, 0.93));
   };
-  // Paper: an eye rises out of the noise and sinks back.
+  const market = { price: newMarket(), t: calm ? DRAW : 0 };
+  const thesis = (f, x, y) => {
+    const n = f.cols - 1, col = x + f.halfX, height = f.rows - 1 - (y + f.halfY);
+    const head = Math.min(1, market.t / DRAW) * n;
+    if (col > head) return -1;
+    if (market.t > DRAW + HOLD && noise(x / 3 + 60, y / 3 + 60, 7) * 1.6 + 0.5 < (market.t - DRAW - HOLD) / CLEAR) return -1; // dissolves
+    const at = c => {
+      const live = c >= Math.floor(head) ? noise(5, 9, f.time * 5) * 0.09 : 0; // the newest price keeps ticking
+      return Math.round((market.price[Math.round((clamp(c, 0, n) / n) * STEPS)] + live) * (f.rows - 1));
+    };
+    const now = at(col), before = at(col - 1);
+    if (height > Math.max(now, before)) return -1;
+    if (height >= Math.min(now, before) - 1) return 1; // the price line, two cells thick
+    if (height >= Math.min(now, before, at(col + 1 > head ? col : col + 1)) - 3) return -1; // a clear gap keeps the line sharp
+    return noise(x / 2.4 + 20, y / 2.4 + 20, f.time) - 0.06; // living noise underneath
+  };
+
+  // Paper: an eye rises out of the noise, blinks a few times, and sinks back.
+  const CYCLE = 13, BLINKS = [3, 5.6, 6.1, 9];
+  const openness = s => {
+    for (const b of BLINKS) {
+      const t = s - b;
+      if (t >= 0 && t < 0.46) return t < 0.14 ? 1 - smooth(t / 0.14) : t < 0.22 ? 0 : smooth((t - 0.22) / 0.24);
+    }
+    return 1;
+  };
   const viewing = (f, x, y) => {
-    const u = x / f.cols, v = y / f.rows, r = Math.hypot(u, v);
-    const lid = 0.25 - Math.abs(v) - u * u * 1.15;
-    const eye = r < 0.07 ? 1 : r < 0.155 ? -1 : lid > 0 ? 1 : -1;
-    const clear = smooth(clamp(0.5 - 0.95 * Math.cos(f.time * 1.1)));
+    const s = (f.time / 0.6) % CYCLE, u = x / f.cols, v = y / f.rows, r = Math.hypot(u, v), cell = 1 / f.rows;
+    const lid = 0.25 - u * u * 1.15;
+    // The upper lid drops to meet the lower one, leaving a thin curve when shut.
+    const top = lid - Math.max(1.6 * cell, 2 * lid * openness(s));
+    const inside = lid > 0 && v < lid && v > top;
+    const lash = lid > 0 && v <= top + 1.2 * cell && v > top; // keeps an edge on the lid as it crosses the iris
+    const eye = !inside ? -1 : lash || r < 0.07 ? 1 : r < 0.155 ? -1 : 1;
+    const clear = smooth(clamp(Math.min(s / 1.8, (CYCLE - s) / 1.4)));
     return noise(x / 2.2 + 90, y / 2.2 + 90, f.time) * (1 - clear * 0.8) + eye * clear * 0.32;
   };
 
@@ -33,7 +63,7 @@
     hero: { cell: calm ? heroCell() : 150, blob: 5.5 },
     contact: { cell: baseCell(), blob: 4.4, speed: 0.35, time: 40 },
     thesis: { sample: thesis, time: 10 },
-    viewing: { sample: viewing, time: calm ? 2.86 : 0 },
+    viewing: { sample: viewing, time: calm ? 1.5 : 0 },
     fine: { blob: 1.4, time: 0 },
     mid: { blob: 3.4, time: 40 },
     wide: { blob: 9, time: 80 },
@@ -50,7 +80,7 @@
 
   const setCell = (f, cell) => { f.cell = cell; f.layout(); };
   const sizeFields = () => {
-    for (const n of ["thesis", "viewing"]) setCell(fields[n], fields[n].canvas.clientWidth / 22);
+    for (const n of ["thesis", "viewing"]) setCell(fields[n], fields[n].canvas.clientWidth / 30);
     for (const n of ["fine", "mid", "wide"]) setCell(fields[n], flat.matches ? 18 : fields[n].canvas.clientWidth / 18);
     setCell(fields.foot, heroCell());
   };
@@ -103,7 +133,7 @@
 
   const toned = $$("[data-tone]"), lines = $$(".line"), papers = $$(".paper");
   const hero = $(".hero"), contact = $(".contact"), research = $(".research"), resume = $(".resume"), track = $(".track");
-  let intro = calm ? 1 : 0, heroP = 0, lastY = -1;
+  let intro = calm ? 1 : 0, heroP = 0, lastY = -1, shownPaper = 0;
 
   // How far a pinned section has been scrolled, 0 to 1.
   const through = el => { const r = el.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight)); };
@@ -136,7 +166,10 @@
 
     if (!flat.matches) {
       const r = through(research) * 2;
-      papers.forEach((el, i) => { el.classList.toggle("is-on", i === (r < 1 ? 0 : 1)); el.style.setProperty("--p", clamp(r - i)); });
+      const active = r < 1 ? 0 : 1;
+      if (active !== shownPaper && !calm && !paused) { if (active) fields.viewing.time = 0; else market.t = 0; } // each scene starts from its beginning
+      shownPaper = active;
+      papers.forEach((el, i) => { el.classList.toggle("is-on", i === active); el.style.setProperty("--p", clamp(r - i)); });
       track.style.transform = `translateX(${-through(resume) * overflow()}px)`;
     }
     for (const w of words) w.classList.toggle("dim", w.getBoundingClientRect().top > innerHeight * 0.78);
@@ -173,10 +206,7 @@
     lenis?.raf(now);
     if (intro < 1) { intro = Math.min(1, intro + dt / 1.8); heroSize(); }
     onScroll();
-    if (!paused && fields.thesis.seen) {
-      domain.mix = Math.min(1, domain.mix + dt / 0.9);
-      if ((domain.wait -= dt) < 0) { Object.assign(domain, { from: domain.to, to: { blob: 1.3 + Math.random() ** 2 * 9, at: Math.random() * 200 }, mix: 0, wait: 2.6 }); }
-    }
+    if (!paused && fields.thesis.seen && (market.t += dt) > DRAW + HOLD + CLEAR + 0.3) Object.assign(market, { price: newMarket(), t: 0 });
     for (const f of all) if (f.seen) f.draw(dt, paused);
   };
 
