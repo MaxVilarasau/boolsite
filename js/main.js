@@ -182,11 +182,15 @@
   const splitAll = () => $$("[data-signs]").forEach(el => { letters.set(el, split(el)); if (!el.closest("h1")) seenOnce.observe(el); });
   const nameLetters = () => $$("h1 [data-signs]").flatMap(el => letters.get(el) || []);
 
-  $$("[data-words]").forEach(p => {
-    const words = p.textContent.trim().split(/\s+/);
-    p.textContent = "";
-    words.forEach((w, i) => { const s = document.createElement("span"); s.className = "w"; s.textContent = w; p.append(i ? " " : "", s); });
-  });
+  $$("[data-words]").forEach(p => [...p.childNodes].forEach(node => {
+    if (node.nodeType !== 3) return node.classList.add("w"); // links stay links
+    node.replaceWith(...node.data.split(/(\s+)/).filter(Boolean).map(t => {
+      if (!t.trim()) return " ";
+      const s = document.createElement("span");
+      s.className = "w"; s.textContent = t;
+      return s;
+    }));
+  }));
   const words = calm ? [] : $$(".w");
 
   /* ---------- scrolling ---------- */
