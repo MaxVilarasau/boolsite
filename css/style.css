@@ -32,13 +32,10 @@ canvas { display: block; width: 100%; }
 .btn:hover, .bar button:hover { background: var(--fg); color: var(--bg); }
 .btn--big { min-height: 64px; padding: 0 32px; font-size: 18px; }
 
-/* Fixed bar and scroll meter */
+/* Fixed bar */
 .bar { position: fixed; z-index: 10; inset: var(--pad) var(--pad) auto; display: flex; justify-content: space-between; pointer-events: none; }
-.bar > * { pointer-events: auto; border-color: var(--bg); }
+.bar > * { pointer-events: auto; }
 .bar button { min-width: 84px; justify-content: center; border-color: var(--fg); }
-.meter { position: fixed; z-index: 9; right: var(--pad); top: 50%; transform: translateY(-50%); display: grid; gap: 3px; padding: 5px; background: var(--bg); }
-.meter i { width: 16px; height: 16px; display: grid; place-items: center; border: 1px solid var(--fg); font: 500 10px/1 "JetBrains Mono", monospace; }
-.meter i.on { background: var(--fg); color: var(--bg); }
 
 /* Name */
 .hero { height: 180vh; height: 180svh; }
@@ -52,10 +49,9 @@ h1 { flex: 1 0 100%; font-size: min(16.2vw, 20.5vh, 19rem); letter-spacing: -.05
 .line + .line { margin-top: -.02em; }
 .hero nav { display: flex; flex-wrap: wrap; background: var(--bg); }
 .hero nav a { padding: 13px 16px; font-weight: 600; font-size: 15px; }
-.hint { padding: 11px 14px; background: var(--bg); font-size: 14px; }
 
 /* About */
-.about { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 5vw; padding: clamp(110px, 20vh, 220px) calc(var(--pad) + 48px) clamp(110px, 20vh, 220px) var(--pad); }
+.about { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 5vw; padding: clamp(110px, 20vh, 220px) var(--pad); }
 .about__text { display: grid; gap: 1.5em; max-width: 46rem; font-size: clamp(1.1rem, 1.65vw, 1.65rem); line-height: 1.5; }
 .lead { font-size: 1.5em; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; }
 .w { transition: opacity .35s; }
@@ -63,7 +59,7 @@ h1 { flex: 1 0 100%; font-size: min(16.2vw, 20.5vh, 19rem); letter-spacing: -.05
 
 /* Contact */
 .contact { height: 260vh; height: 260svh; }
-.card { position: absolute; left: var(--pad); bottom: var(--pad); max-width: calc(100% - 2 * var(--pad) - 44px); padding: clamp(20px, 3vw, 48px); background: var(--bg); }
+.card { position: absolute; left: var(--pad); bottom: var(--pad); max-width: calc(100% - 2 * var(--pad)); padding: clamp(20px, 3vw, 48px); background: var(--bg); }
 .mail { display: block; margin: .8em 0 .7em; font-size: clamp(1.15rem, 2.6vw, 2.5rem); font-weight: 600; letter-spacing: -.03em; line-height: 1.2; }
 .card ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 32px; font-size: 17px; }
 .card li a { display: inline-block; padding: 8px 0; }
@@ -81,7 +77,7 @@ time { font-variant-numeric: tabular-nums; }
 .paper h3 { margin: 8px 0 10px; font-size: clamp(1.3rem, 2.2vw, 2.1rem); line-height: 1.12; letter-spacing: -.035em; }
 .paper p { max-width: 38rem; }
 .paper .btn { margin-top: 14px; }
-.paper figure { position: absolute; right: calc(var(--pad) + 48px); bottom: var(--pad); width: min(43vw, 100vh - 3 * var(--pad) - var(--bar) - 40px); clip-path: inset(0 0 100% 0); transition: clip-path .8s cubic-bezier(.7, 0, .2, 1); }
+.paper figure { position: absolute; right: var(--pad); bottom: var(--pad); width: min(43vw, 100vh - 3 * var(--pad) - var(--bar) - 40px); clip-path: inset(0 0 100% 0); transition: clip-path .8s cubic-bezier(.7, 0, .2, 1); }
 .paper.is-on figure { clip-path: inset(0); }
 .paper canvas { aspect-ratio: 1; box-shadow: inset 0 0 0 2px var(--fg); }
 figcaption { padding-top: 10px; font-size: 14px; }
@@ -102,7 +98,7 @@ footer canvas { height: 34vh; }
 .foot__name { font-weight: 800; font-size: clamp(1.8rem, 5vw, 4rem); letter-spacing: -.05em; line-height: 1.1; }
 .foot p:nth-child(2) { display: flex; flex-wrap: wrap; gap: 4px 26px; }
 .foot p:nth-child(2) a { padding: 10px 0; font-weight: 600; }
-.credit { font-size: 14px; }
+blockquote { margin: 8px 0 0; }
 
 /* Short laptop windows: tighten the research scene so both papers fit */
 @media (max-height: 820px) {
@@ -117,8 +113,7 @@ footer canvas { height: 34vh; }
 
 /* Phones, small windows: the pinned research and resume scenes become a normal page */
 @media (max-width: 900px), (max-height: 660px) {
-  .meter { display: none; }
-  .about { grid-template-columns: minmax(0, 1fr); padding-right: var(--pad); }
+    .about { grid-template-columns: minmax(0, 1fr); padding-right: var(--pad); }
   .research, .resume { height: auto !important; }
   .research .pin, .resume .pin { position: static; height: auto; overflow: visible; }
   .research .pin { display: block; padding-block: 90px; }
@@ -132,6 +127,6 @@ footer canvas { height: 34vh; }
   .panel canvas { height: 200px; }
   .card { max-width: calc(100% - 2 * var(--pad)); }
 }
-@media (max-width: 600px) { .hint { display: none; } .hero nav { flex: 1; justify-content: space-between; } .hero nav a { padding: 13px 10px; font-size: 14px; } }
+@media (max-width: 600px) { .hero nav { flex: 1; justify-content: space-between; } .hero nav a { padding: 13px 10px; font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { *, :root { transition: none !important; } }
-@media print { .bar, .meter, canvas { display: none !important; } .pin { position: static; height: auto; } section { height: auto !important; } }
+@media print { .bar, 
