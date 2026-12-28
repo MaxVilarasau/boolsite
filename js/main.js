@@ -128,49 +128,9 @@
     };
   };
 
-  // Projects: loose blocks drift in as you scroll and lock into one structure on a shared foundation.
-  const build = { p: calm ? 1 : 0, blocks: [], cols: 0, rows: 0 };
-  const chance = i => { const v = Math.sin(i * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
-  const planBlocks = (cols, rows) => {
-    const W = Math.min(cols - 5, 88), H = Math.min(rows - 8, 30), blocks = [];
-    let n = 0;
-    // Cut one rectangle into smaller ones, always leaving a cell between them.
-    const cut = (x, y, w, h) => {
-      const wide = w > h * 1.25, long = wide ? w : h, r = chance(++n);
-      if (long < 13 || (w < 17 && h < 13 && r < 0.45)) return blocks.push({ x, y, w, h });
-      const at = Math.round(long * (0.32 + 0.36 * chance(n + 50)));
-      if (wide) { cut(x, y, at, h); cut(x + at + 1, y, w - at - 1, h); } else { cut(x, y, w, at); cut(x, y + at + 1, w, h - at - 1); }
-    };
-    cut(-Math.floor(W / 2), -Math.floor(H / 2) - 1, W, H);
-    blocks.forEach((b, i) => {
-      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      Object.assign(b, { id: i, dx: cx * 0.3 + (chance(i + 200) - 0.5) * 14, dy: Math.sign(cy || 1) * (3 + chance(i + 300) * rows * 0.26), order: chance(i + 400) });
-    });
-    Object.assign(build, { blocks, cols, rows, W, floor: H - Math.floor(H / 2) });
-  };
-  const blocks = (f, x, y) => {
-    if (build.cols !== f.cols || build.rows !== f.rows) planBlocks(f.cols, f.rows);
-    const p = build.p;
-    if (y >= build.floor && y < build.floor + 2) {
-      const from = -Math.floor(build.W / 2), drawn = smooth(clamp((p - 0.72) / 0.24)) * build.W;
-      if (x >= from && x < from + drawn) return -1; // the foundation draws itself from left to right
-    }
-    for (const b of build.blocks) {
-      const away = 1 - smooth(clamp(p * 1.75 - b.order * 0.55));
-      const u = x - b.x - Math.round(b.dx * away), v = y - b.y - Math.round(b.dy * away);
-      if (u < 0 || v < 0 || u >= b.w || v >= b.h) continue;
-      const edge = Math.min(u, v, b.w - 1 - u, b.h - 1 - v);
-      const look = Math.floor(chance(b.id + 500 + Math.floor(f.time / 4 + chance(b.id + 600)) * 31) * 5); // each block changes its pattern now and then
-      const on = look < 2 ? true : look === 2 ? edge < 1 || edge > 1 : look === 3 ? edge < 1 || (u + v) % 3 === 0 : edge % 2 === 0;
-      return on ? -1 : 1;
-    }
-    return 1;
-  };
-
   const setup = {
-    projects: { sample: blocks, time: 20 },
     hero: { cell: calm ? heroCell() : 150, blob: 5.5 },
-    contact: { cell: baseCell(), blob: 4.4, speed: 0.35, time: 40 },
+    projects: { cell: baseCell(), blob: 4.4, speed: 0.35, time: 40 },
     thesis: { sample: thesis, time: 10 },
     viewing: { sample: viewing, time: calm ? 1.5 : 0 },
     fine: { sample: picture("briefcase", 1.4), time: 0 },
@@ -188,7 +148,6 @@
 
   const setCell = (f, cell) => { f.cell = cell; f.layout(); };
   const sizeFields = () => {
-    setCell(fields.projects, Math.max(7, Math.min(fields.projects.canvas.clientHeight / 26, innerWidth / 44)));
     for (const n of ["thesis", "viewing"]) setCell(fields[n], fields[n].canvas.clientWidth / 30);
     for (const n of ["fine", "mid", "wide"]) setCell(fields[n], flat.matches ? 11 : fields[n].canvas.clientWidth / 26);
   };
@@ -244,7 +203,7 @@
   }));
 
   const toned = $$("[data-tone]"), lines = $$(".line"), papers = $$(".paper");
-  const hero = $(".hero"), contact = $(".contact"), projects = $(".projects"), research = $(".research"), resume = $(".resume"), track = $(".track");
+  const hero = $(".hero"), projects = $(".projects"), research = $(".research"), resume = $(".resume"), track = $(".track");
   let intro = calm ? 1 : 0, heroP = 0, lastY = -1, shownPaper = 0;
 
   // How far a pinned section has been scrolled, 0 to 1.
@@ -273,14 +232,8 @@
     heroSize();
     if (!calm) [-14, 8, -22].forEach((d, i) => (lines[i].style.transform = `translateX(${d * heroP}%)`));
 
-    if (!calm) {
-      const r = projects.getBoundingClientRect();
-      const seen = r.height > innerHeight * 1.5 ? through(projects) * 1.12 : (innerHeight * 0.8 - r.top) / (innerHeight * 0.7);
-      build.p = clamp(seen);
-    }
-
-    const c = through(contact);
-    setCell(fields.contact, baseCell() + c * c * (innerWidth < 700 ? 34 : 54));
+    const c = through(projects);
+    setCell(fields.projects, baseCell() + c * c * (innerWidth < 700 ? 34 : 54));
 
     if (!flat.matches) {
       const r = through(research) * 2;
@@ -310,7 +263,7 @@
   const button = $("#pause");
   const setPaused = v => { paused = v; button.textContent = v ? "Play" : "Pause"; button.setAttribute("aria-label", v ? "Play animations" : "Pause animations"); };
   button.addEventListener("click", () => setPaused(!paused));
-  for (const f of [fields.hero, fields.contact]) f.canvas.addEventListener("click", e => { const r = f.canvas.getBoundingClientRect(); f.wave(e.clientX - r.left, e.clientY - r.top); });
+  for (const f of [fields.hero, fields.projects]) f.canvas.addEventListener("click", e => { const r = f.canvas.getBoundingClientRect(); f.wave(e.clientX - r.left, e.clientY - r.top); });
   const tell = () => ($("#clock").textContent = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(new Date()));
   tell(); setInterval(tell, 10000);
   setInterval(() => { if (!document.hidden && heroP < 0.3) flicker(nameLetters(), 0.35, 0.03); }, 7000);
