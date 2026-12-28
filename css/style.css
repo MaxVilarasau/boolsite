@@ -92,7 +92,6 @@ dt { font-weight: 700; font-size: 18px; line-height: 1.35; }
 dd { font-size: 15.5px; line-height: 1.5; max-width: 34rem; }
 
 /* Footer */
-footer canvas { height: 34vh; }
 .foot { padding: calc(var(--pad) * 1.6) var(--pad); display: grid; justify-items: center; gap: 14px; text-align: center; }
 .foot__name { font-weight: 800; font-size: clamp(1.8rem, 5vw, 4rem); letter-spacing: -.05em; line-height: 1.1; }
 .foot p:nth-child(2) { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 26px; }
