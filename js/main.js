@@ -1,0 +1,192 @@
+(() => {
+  const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const smooth = t => t * t * (3 - 2 * t);
+  const SIGN = "†";
+  const root = document.documentElement;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const flat = matchMedia("(max-width: 900px), (max-height: 660px)"); // must match style.css
+  const noise = Field.noise;
+  let paused = calm;
+
+  /* ---------- fields ---------- */
+  const heroCell = () => (innerWidth < 600 ? 22 : innerWidth < 1400 ? 28 : 32);
+  const baseCell = () => Math.max(12, Math.round(innerWidth / 110));
+
+  // Thesis: the field keeps switching to a new random "domain", sweeping across diagonally.
+  const domain = { from: { blob: 3, at: 0 }, to: { blob: 3, at: 0 }, mix: 1, wait: 1 };
+  const thesis = (f, x, y) => {
+    const order = ((x + f.halfX) / f.cols + (y + f.halfY) / f.rows) / 2;
+    const d = order < domain.mix ? domain.to : domain.from;
+    return noise(x / d.blob + d.at, y / d.blob + d.at, f.time);
+  };
+  // Paper: an eye rises out of the noise and sinks back.
+  const viewing = (f, x, y) => {
+    const u = x / f.cols, v = y / f.rows, r = Math.hypot(u, v);
+    const lid = 0.25 - Math.abs(v) - u * u * 1.15;
+    const eye = r < 0.07 ? 1 : r < 0.155 ? -1 : lid > 0 ? 1 : -1;
+    const clear = smooth(clamp(0.5 - 0.95 * Math.cos(f.time * 1.1)));
+    return noise(x / 2.2 + 90, y / 2.2 + 90, f.time) * (1 - clear * 0.8) + eye * clear * 0.32;
+  };
+
+  const setup = {
+    hero: { cell: calm ? heroCell() : 150, blob: 5.5 },
+    contact: { cell: baseCell(), blob: 4.4, speed: 0.35, time: 40 },
+    thesis: { sample: thesis, time: 10 },
+    viewing: { sample: viewing, time: calm ? 2.86 : 0 },
+    fine: { blob: 1.4, time: 0 },
+    mid: { blob: 3.4, time: 40 },
+    wide: { blob: 9, time: 80 },
+    foot: { blob: 4, time: 120 },
+  };
+  const fields = {};
+  const all = $$("[data-field]").map(canvas => {
+    const name = canvas.dataset.field, field = (fields[name] = new Field(canvas, setup[name]));
+    field.seen = false;
+    return field;
+  });
+  const watcher = new IntersectionObserver(list => list.forEach(e => (all.find(f => f.canvas === e.target).seen = e.isIntersecting)));
+  all.forEach(f => watcher.observe(f.canvas));
+
+  const setCell = (f, cell) => { f.cell = cell; f.layout(); };
+  const sizeFields = () => {
+    for (const n of ["thesis", "viewing"]) setCell(fields[n], fields[n].canvas.clientWidth / 22);
+    for (const n of ["fine", "mid", "wide"]) setCell(fields[n], flat.matches ? 18 : fields[n].canvas.clientWidth / 18);
+    setCell(fields.foot, heroCell());
+  };
+  document.fonts.load('500 20px "JetBrains Mono"', SIGN).then(() => all.forEach(f => f.layout(true)), () => {});
+
+  /* ---------- letters that flicker through the sign in both colourings ---------- */
+  const split = el => {
+    const size = parseFloat(getComputedStyle(el).fontSize), text = el.textContent;
+    el.textContent = "";
+    const wrap = document.createElement("span"); wrap.setAttribute("aria-hidden", "true"); el.append(wrap);
+    const chars = [...text].map(c => { const s = document.createElement("span"); s.className = "ch"; s.textContent = s.dataset.c = c; wrap.append(s); return s; });
+    chars.map(s => s.getBoundingClientRect().width / size).forEach((w, i) => (chars[i].style.width = w + "em")); // keeps the line still while the sign passes through
+    if (!el.closest("h1")) { const sr = document.createElement("span"); sr.className = "sr"; sr.textContent = text; el.prepend(sr); } // screen readers get the plain word
+    return chars;
+  };
+  const flicker = (chars, length = 0.6, delay = 0.04) => {
+    if (calm || paused || !chars) return;
+    chars.forEach((s, i) => {
+      clearInterval(s.timer);
+      const end = performance.now() + (length + i * delay) * 1000;
+      const step = () => {
+        if (performance.now() > end) { clearInterval(s.timer); s.textContent = s.dataset.c; s.classList.remove("inv"); } else { s.textContent = SIGN; s.classList.toggle("inv", Math.random() < 0.5); }
+      };
+      s.timer = setInterval(step, 110);
+      step();
+    });
+  };
+  const letters = new Map();
+  const seenOnce = new IntersectionObserver(list => list.forEach(e => { if (e.isIntersecting) { seenOnce.unobserve(e.target); flicker(letters.get(e.target)); } }), { threshold: 0.4 });
+  const splitAll = () => $$("[data-signs]").forEach(el => { letters.set(el, split(el)); if (!el.closest("h1")) seenOnce.observe(el); });
+  const nameLetters = () => $$("h1 [data-signs]").flatMap(el => letters.get(el) || []);
+
+  $$("[data-words]").forEach(p => {
+    const words = p.textContent.trim().split(/\s+/);
+    p.textContent = "";
+    words.forEach((w, i) => { const s = document.createElement("span"); s.className = "w"; s.textContent = w; p.append(i ? " " : "", s); });
+  });
+  const words = calm ? [] : $$(".w");
+
+  /* ---------- scrolling ---------- */
+  const lenis = calm || !window.Lenis ? null : new Lenis({ lerp: 0.09 });
+  const go = y => (lenis ? lenis.scrollTo(y, { duration: 1.4 }) : scrollTo(0, y));
+  $$('a[href^="#"]').forEach(a => a.addEventListener("click", e => {
+    const target = $(a.getAttribute("href"));
+    e.preventDefault();
+    go(target.id === "top" ? 0 : target.getBoundingClientRect().top + scrollY);
+    history.replaceState(null, "", target.id === "top" ? location.pathname : a.getAttribute("href"));
+    target.tabIndex = -1; target.style.outline = "none"; target.focus({ preventScroll: true });
+  }));
+
+  const meter = $(".meter");
+  meter.innerHTML = "<i>†</i>".repeat(10);
+  const marks = [...meter.children], toned = $$("[data-tone]"), lines = $$(".line"), papers = $$(".paper");
+  const hero = $(".hero"), contact = $(".contact"), research = $(".research"), resume = $(".resume"), track = $(".track");
+  let intro = calm ? 1 : 0, heroP = 0, lastY = -1;
+
+  // How far a pinned section has been scrolled, 0 to 1.
+  const through = el => { const r = el.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight)); };
+  const overflow = () => track.scrollWidth - innerWidth;
+  const measure = () => {
+    resume.style.height = flat.matches ? "" : innerHeight + Math.max(0, overflow()) + "px";
+    sizeFields();
+    lastY = -1;
+  };
+  const heroSize = () => {
+    const from = 150, to = heroCell(), k = 1 - (1 - intro) ** 4;
+    const cell = (from + (to - from) * k) * (1 + heroP * 3.2);
+    fields.hero.blob = Math.max(0.4, (5.5 * to) / cell); // the noise stays put while cells grow, so the picture gets coarser
+    fields.hero.cell = cell;
+    fields.hero.layout();
+  };
+  const onScroll = () => {
+    if (scrollY === lastY) return;
+    lastY = scrollY;
+    const p = clamp(scrollY / Math.max(1, root.scrollHeight - innerHeight));
+    marks.forEach((m, i) => { const on = p * 10 >= i + 0.5; m.classList.toggle("on", on); });
+
+    const tone = toned.filter(s => s.getBoundingClientRect().top < innerHeight * 0.5).pop()?.dataset.tone || "dark";
+    if (root.dataset.tone !== tone) { root.dataset.tone = tone; $('meta[name="theme-color"]').content = tone === "dark" ? "#283237" : "#ffffff"; }
+
+    heroP = through(hero);
+    heroSize();
+    if (!calm) [-14, 8, -22].forEach((d, i) => (lines[i].style.transform = `translateX(${d * heroP}%)`));
+
+    const c = through(contact);
+    setCell(fields.contact, baseCell() + c * c * (innerWidth < 700 ? 34 : 54));
+
+    if (!flat.matches) {
+      const r = through(research) * 2;
+      papers.forEach((el, i) => { el.classList.toggle("is-on", i === (r < 1 ? 0 : 1)); el.style.setProperty("--p", clamp(r - i)); });
+      track.style.transform = `translateX(${-through(resume) * overflow()}px)`;
+    }
+    for (const w of words) w.classList.toggle("dim", w.getBoundingClientRect().top > innerHeight * 0.78);
+  };
+  // Tabbing to something off screen in a pinned scene scrolls to where it shows.
+  resume.addEventListener("focusin", e => {
+    if (flat.matches || e.target === resume) return;
+    $(".resume .pin").scrollLeft = 0;
+    const x = e.target.closest(".panel").offsetLeft;
+    scrollTo(0, resume.offsetTop + Math.min(x, overflow()));
+  });
+
+  /* ---------- pause, wave, clock ---------- */
+  const button = $("#pause");
+  const setPaused = v => { paused = v; button.textContent = v ? "Play" : "Pause"; button.setAttribute("aria-label", v ? "Play animations" : "Pause animations"); };
+  button.addEventListener("click", () => setPaused(!paused));
+  for (const f of [fields.hero, fields.contact]) f.canvas.addEventListener("click", e => { const r = f.canvas.getBoundingClientRect(); f.wave(e.clientX - r.left, e.clientY - r.top); });
+  const tell = () => ($("#clock").textContent = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(new Date()));
+  tell(); setInterval(tell, 10000);
+  setInterval(() => { if (!document.hidden && heroP < 0.3) flicker(nameLetters(), 0.35, 0.03); }, 7000);
+
+  /* ---------- one loop for everything ---------- */
+  let last = performance.now();
+  const frame = now => {
+    requestAnimationFrame(frame);
+    const dt = clamp((now - last) / 1000, 0, 0.05);
+    last = now;
+    lenis?.raf(now);
+    if (intro < 1) { intro = Math.min(1, intro + dt / 1.8); heroSize(); }
+    onScroll();
+    if (!paused && fields.thesis.seen) {
+      domain.mix = Math.min(1, domain.mix + dt / 0.9);
+      if ((domain.wait -= dt) < 0) { Object.assign(domain, { from: domain.to, to: { blob: 1.3 + Math.random() ** 2 * 9, at: Math.random() * 200 }, mix: 0, wait: 2.6 }); }
+    }
+    for (const f of all) if (f.seen) f.draw(dt, paused);
+  };
+
+  setPaused(paused);
+  const begin = () => {
+    splitAll(); measure();
+    addEventListener("resize", measure);
+    new ResizeObserver(() => { lastY = -1; }).observe(document.body);
+    if (location.hash.length > 1) $(location.hash)?.scrollIntoView();
+    flicker(nameLetters(), 0.8);
+    last = performance.now();
+    requestAnimationFrame(frame);
+  };
+  Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(begin);
+})();
