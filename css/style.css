@@ -93,11 +93,11 @@ dd { font-size: 15.5px; line-height: 1.5; max-width: 34rem; }
 
 /* Footer */
 footer canvas { height: 34vh; }
-.foot { padding: var(--pad); display: grid; gap: 14px; }
+.foot { padding: calc(var(--pad) * 1.6) var(--pad); display: grid; justify-items: center; gap: 14px; text-align: center; }
 .foot__name { font-weight: 800; font-size: clamp(1.8rem, 5vw, 4rem); letter-spacing: -.05em; line-height: 1.1; }
-.foot p:nth-child(2) { display: flex; flex-wrap: wrap; gap: 4px 26px; }
+.foot p:nth-child(2) { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 26px; }
 .foot p:nth-child(2) a { padding: 10px 0; font-weight: 600; }
-blockquote { margin: 8px 0 0; }
+blockquote { margin: 8px 0 0; font-style: italic; }
 
 /* Short laptop windows: tighten the research scene so both papers fit */
 @media (max-height: 820px) {
@@ -123,7 +123,7 @@ blockquote { margin: 8px 0 0; }
   .track { display: block; width: auto; transform: none !important; }
   .panel { width: auto; height: auto; grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 48px var(--pad); border: 0; }
   .panel--intro { padding-top: 110px; }
-  .panel canvas { height: 200px; }
+  .panel canvas { height: 260px; }
   .card { max-width: calc(100% - 2 * var(--pad)); }
 }
 @media (max-width: 600px) { .hero nav { flex: 1; justify-content: space-between; } .hero nav a { padding: 13px 10px; font-size: 14px; } }
