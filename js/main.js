@@ -136,7 +136,6 @@
     fine: { sample: picture("briefcase", 1.4), time: 0 },
     mid: { sample: picture("cap", 3.4), time: 40 },
     wide: { sample: picture("trophy", 5), time: 80 },
-    foot: { blob: 4, time: 120 },
   };
   const fields = {};
   const all = $$("[data-field]").map(canvas => {
@@ -151,7 +150,6 @@
   const sizeFields = () => {
     for (const n of ["thesis", "viewing"]) setCell(fields[n], fields[n].canvas.clientWidth / 30);
     for (const n of ["fine", "mid", "wide"]) setCell(fields[n], flat.matches ? 11 : fields[n].canvas.clientWidth / 26);
-    setCell(fields.foot, heroCell());
   };
   document.fonts.load('500 20px "JetBrains Mono"', SIGN).then(() => all.forEach(f => f.layout(true)), () => {});
 
