@@ -101,9 +101,7 @@
     target.tabIndex = -1; target.style.outline = "none"; target.focus({ preventScroll: true });
   }));
 
-  const meter = $(".meter");
-  meter.innerHTML = "<i>†</i>".repeat(10);
-  const marks = [...meter.children], toned = $$("[data-tone]"), lines = $$(".line"), papers = $$(".paper");
+  const toned = $$("[data-tone]"), lines = $$(".line"), papers = $$(".paper");
   const hero = $(".hero"), contact = $(".contact"), research = $(".research"), resume = $(".resume"), track = $(".track");
   let intro = calm ? 1 : 0, heroP = 0, lastY = -1;
 
@@ -125,8 +123,6 @@
   const onScroll = () => {
     if (scrollY === lastY) return;
     lastY = scrollY;
-    const p = clamp(scrollY / Math.max(1, root.scrollHeight - innerHeight));
-    marks.forEach((m, i) => { const on = p * 10 >= i + 0.5; m.classList.toggle("on", on); });
 
     const tone = toned.filter(s => s.getBoundingClientRect().top < innerHeight * 0.5).pop()?.dataset.tone || "dark";
     if (root.dataset.tone !== tone) { root.dataset.tone = tone; $('meta[name="theme-color"]').content = tone === "dark" ? "#283237" : "#ffffff"; }
@@ -153,7 +149,13 @@
     scrollTo(0, resume.offsetTop + Math.min(x, overflow()));
   });
 
-  /* ---------- pause, wave, clock ---------- */
+  /* ---------- refresh, pause, wave, clock ---------- */
+  $("#refresh").addEventListener("click", () => {
+    history.scrollRestoration = "manual"; // reload from the top
+    history.replaceState(null, "", location.pathname);
+    scrollTo(0, 0);
+    location.reload();
+  });
   const button = $("#pause");
   const setPaused = v => { paused = v; button.textContent = v ? "Play" : "Pause"; button.setAttribute("aria-label", v ? "Play animations" : "Pause animations"); };
   button.addEventListener("click", () => setPaused(!paused));
