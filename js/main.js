@@ -27,15 +27,8 @@
     const head = Math.min(1, market.t / DRAW) * n;
     if (col > head) return -1;
     if (market.t > DRAW + HOLD && noise(x / 3 + 60, y / 3 + 60, 7) * 1.6 + 0.5 < (market.t - DRAW - HOLD) / CLEAR) return -1; // dissolves
-    const at = c => {
-      const live = c >= Math.floor(head) ? noise(5, 9, f.time * 5) * 0.09 : 0; // the newest price keeps ticking
-      return Math.round((market.price[Math.round((clamp(c, 0, n) / n) * STEPS)] + live) * (f.rows - 1));
-    };
-    const now = at(col), before = at(col - 1);
-    if (height > Math.max(now, before)) return -1;
-    if (height >= Math.min(now, before) - 1) return 1; // the price line, two cells thick
-    if (height >= Math.min(now, before, at(col + 1 > head ? col : col + 1)) - 3) return -1; // a clear gap keeps the line sharp
-    return noise(x / 2.4 + 20, y / 2.4 + 20, f.time) - 0.06; // living noise underneath
+    const at = c => Math.round(market.price[Math.round((clamp(c, 0, n) / n) * STEPS)] * (f.rows - 1));
+    return height <= at(col) ? 1 : -1; // solid and still below the price, empty above it
   };
 
   // Paper: an eye rises out of the noise, blinks a few times, and sinks back.
@@ -59,29 +52,105 @@
     return noise(x / 2.2 + 90, y / 2.2 + 90, f.time) * (1 - clear * 0.8) + eye * clear * 0.32;
   };
 
+  // Resume: one picture per panel, drawn cell by cell. "#" is a dark cell.
+  const PICTURES = {
+    briefcase: `
+.......#######.......
+......#########......
+......##.....##......
+......##.....##......
+.###################.
+#####################
+#####################
+#####################
+#####################
+########.....########
+.........###.........
+########.###.########
+########.....########
+#####################
+#####################
+#####################
+.###################.`,
+    cap: `
+..........#..........
+.......#######.......
+....#############....
+.###################.
+#####################
+.###################.
+....#############..#.
+.......#######.....#.
+....##....#....##..#.
+....####.....####..#.
+....#############..#.
+....#############..#.
+....#############.###
+.....###########..###
+.......#######....###
+..................#.#`,
+    trophy: `
+....#############....
+.###################.
+##..######.######..##
+##..#####...#####..##
+##..##.........##..##
+.##.####.....####.##.
+.###.###..#..###.###.
+..###.#########.###..
+......#########......
+.......#######.......
+........#####........
+.........###.........
+.........###.........
+.........###.........
+.......#######.......
+......#########......
+.....###########.....
+.....###########.....`,
+  };
+  const picture = (name, blob) => {
+    const rows = PICTURES[name].trim().split("\n"), h = rows.length, w = rows[0].length;
+    const dark = (x, y) => rows[y]?.[x] === "#";
+    const near = (x, y) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.abs(i) + Math.abs(j) < 4 && dark(x + i, y + j)) return true; return false; };
+    // 1 is the picture, -1 is the clear edge around it, 0 is open field.
+    const map = Array.from({ length: h + 4 }, (_, y) => Array.from({ length: w + 4 }, (_, x) => (dark(x - 2, y - 2) ? 1 : near(x - 2, y - 2) ? -1 : 0)));
+    return (f, x, y) => {
+      const at = map[y + (h >> 1) + 2]?.[x + (w >> 1) + 2] ?? 0;
+      const n = noise(x / blob + 40, y / blob + 40, f.time);
+      if (!at) { // the field thins out near the picture
+        const away = Math.max(Math.abs(x) - w / 2, Math.abs(y) - h / 2, 0);
+        return n - 0.04 - 0.45 * Math.max(0, 1 - away / 5);
+      }
+      const glint = at > 0 && Math.abs(x + y * 0.6 - (((f.time * 26) % 130) - 26)) < 0.9; // a thin shine crosses now and then
+      const clear = calm ? 1 : smooth(clamp((((f.time - f.since + 256) % 256) - 0.1) / 0.8)); // surfaces when its panel arrives
+      return n * (1 - clear) + (glint ? -1 : at) * clear * 0.4;
+    };
+  };
+
   const setup = {
     hero: { cell: calm ? heroCell() : 150, blob: 5.5 },
     contact: { cell: baseCell(), blob: 4.4, speed: 0.35, time: 40 },
     thesis: { sample: thesis, time: 10 },
     viewing: { sample: viewing, time: calm ? 1.5 : 0 },
-    fine: { blob: 1.4, time: 0 },
-    mid: { blob: 3.4, time: 40 },
-    wide: { blob: 9, time: 80 },
+    fine: { sample: picture("briefcase", 1.4), time: 0 },
+    mid: { sample: picture("cap", 3.4), time: 40 },
+    wide: { sample: picture("trophy", 5), time: 80 },
     foot: { blob: 4, time: 120 },
   };
   const fields = {};
   const all = $$("[data-field]").map(canvas => {
-    const name = canvas.dataset.field, field = (fields[name] = new Field(canvas, setup[name]));
+    const name = canvas.dataset.field, field = (fields[name] = new Field(canvas, { since: 0, ...setup[name] }));
     field.seen = false;
     return field;
   });
-  const watcher = new IntersectionObserver(list => list.forEach(e => (all.find(f => f.canvas === e.target).seen = e.isIntersecting)));
+  const watcher = new IntersectionObserver(list => list.forEach(e => { const f = all.find(f => f.canvas === e.target); if (e.isIntersecting && !f.seen) f.since = f.time; f.seen = e.isIntersecting; }));
   all.forEach(f => watcher.observe(f.canvas));
 
   const setCell = (f, cell) => { f.cell = cell; f.layout(); };
   const sizeFields = () => {
     for (const n of ["thesis", "viewing"]) setCell(fields[n], fields[n].canvas.clientWidth / 30);
-    for (const n of ["fine", "mid", "wide"]) setCell(fields[n], flat.matches ? 18 : fields[n].canvas.clientWidth / 18);
+    for (const n of ["fine", "mid", "wide"]) setCell(fields[n], flat.matches ? 11 : fields[n].canvas.clientWidth / 26);
     setCell(fields.foot, heroCell());
   };
   document.fonts.load('500 20px "JetBrains Mono"', SIGN).then(() => all.forEach(f => f.layout(true)), () => {});
